@@ -24,6 +24,29 @@ flowchart LR
 - **Zero-copy hardware encode:** `AVAssetWriter` reads the same `CVPixelBuffer` on Apple's VideoToolbox Media Engine with no CPU pixel readback.
 - **Flat memory footprint:** an 8-image streaming LRU texture cache with background prefetch keeps RAM flat even on timelines with thousands of images.
 
+### Per-frame execution loop
+
+```mermaid
+sequenceDiagram
+    participant CPU as Main Loop (CPU)
+    participant BG as Prefetch Queue
+    participant GPU as Metal GPU
+    participant VT as VideoToolbox (Media Engine)
+
+    CPU->>BG: Shot boundary -> prefetch next 2 images
+    BG-->>GPU: Decode + MPSImageGaussianBlur (once)
+    CPU->>GPU: Encode 1 fullscreen shader into IOSurface CVPixelBuffer
+    GPU-->>VT: Completion handler hands same CVPixelBuffer (zero-copy)
+    Note over CPU,GPU: Up to 6 frames in flight via semaphore backpressure
+    VT->>VT: Hardware H.264 High (BT.709) -> MP4
+```
+
+## Docs
+
+- [docs/architecture.md](docs/architecture.md): pipeline design, zero-copy `IOSurface` flow, LRU cache, and hardware scaling.
+- [docs/shader-and-camera.md](docs/shader-and-camera.md): layout modes, camera motion math, analytic shadow, and crossfade shader.
+- [docs/timeline-format.md](docs/timeline-format.md): JSON schema, CLI flags, chunked rendering, and lossless `ffmpeg` audio muxing.
+
 ## Measured Benchmark
 
 Measured on Apple M5 Pro (`1920x1080`, `30 fps`, `BT.709`, H.264 High profile, 60 shots across 40 procedural slides, 9,000 frames = 5 minutes of video):
