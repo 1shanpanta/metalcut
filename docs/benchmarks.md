@@ -37,6 +37,9 @@ One stream saturates 100% of the single hardware encode engine on an M-series Pr
 # 1-stream vs ffmpeg (h264_videotoolbox and libx264) on identical 60s / 1,800-frame plan
 make compare
 
+# Optional: run the standalone Remotion 4.x baseline on the same 60s slides
+./scripts/compare-remotion/run.sh
+
 # 5-minute (9,000-frame) sustained 1-stream vs 2-stream benchmark
 make bench
 ```

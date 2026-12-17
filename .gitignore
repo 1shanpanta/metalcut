@@ -1,4 +1,7 @@
 bin/
 out/
 demo-assets/
+scripts/compare-remotion/node_modules/
+scripts/compare-remotion/public/
+scripts/compare-remotion/package-lock.json
 .DS_Store
