@@ -2,8 +2,6 @@
 
 Native macOS programmatic video renderer built directly on Metal, Metal Performance Shaders, and Apple VideoToolbox. Renders a 5-minute 1080p 30fps video (9,000 frames) from a declarative JSON timeline in ~32 seconds (~277 fps) using ~240 MB of RAM, with zero Node.js, zero Chromium, and zero third-party packages.
 
-![Sample rendered 1080p frame](docs/sample-frame.png)
-
 ## Why
 
 Browser-based programmatic video renderers (like Remotion) work well for short HTML/CSS animations, but for long image-driven timelines (documentaries, slideshows, visual explainers) they spend almost all of their time running headless Chromium instances, recalculating CSS filters on every frame, copying frames across IPC, and encoding on CPU with `libx264`.
