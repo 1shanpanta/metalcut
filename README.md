@@ -2,6 +2,10 @@
 
 Native macOS programmatic video renderer built directly on Metal, Metal Performance Shaders, and Apple VideoToolbox. Renders a 5-minute 1080p 30fps video (9,000 frames) from a declarative JSON timeline in ~32 seconds (~277 fps) using ~240 MB of RAM, with zero Node.js, zero Chromium, and zero third-party packages.
 
+![Sample 1080p frame rendered by metalcut](docs/sample-frame.jpg)
+
+*Sample frame rendered by `metalcut` (column layout over GPU-blurred backdrop). Artwork credit: *Swordmaster's Youngest Son* (Emperor Penguin / AZI / KakaoPage), used for visual demonstration only.*
+
 ## Why
 
 Browser-based programmatic video renderers (like Remotion) work well for short HTML/CSS animations, but for long image-driven timelines (documentaries, slideshows, visual explainers) they spend almost all of their time running headless Chromium instances, recalculating CSS filters on every frame, copying frames across IPC, and encoding on CPU with `libx264`.
@@ -44,32 +48,57 @@ sequenceDiagram
 ## Docs
 
 - [docs/architecture.md](docs/architecture.md): pipeline design, zero-copy `IOSurface` flow, LRU cache, and hardware scaling.
+- [docs/benchmarks.md](docs/benchmarks.md): full methodology and 60s / 5-minute comparison numbers.
 - [docs/shader-and-camera.md](docs/shader-and-camera.md): layout modes, camera motion math, analytic shadow, and crossfade shader.
 - [docs/timeline-format.md](docs/timeline-format.md): JSON schema, CLI flags, chunked rendering, and lossless `ffmpeg` audio muxing.
 
-## Measured Benchmark
+## Comparison Benchmark
 
-Measured on Apple M5 Pro (`1920x1080`, `30 fps`, `BT.709`, H.264 High profile, 60 shots across 40 procedural slides, 9,000 frames = 5 minutes of video):
+Measured on **Apple M5 Pro** (`1920x1080`, `30 fps`, `BT.709` H.264) on the exact same 60-second (`1,800`-frame, 12-shot) blurred-backdrop + pan/zoom timeline:
+
+| Renderer | Pipeline | Time (1,800 frames) | Throughput | Speedup |
+|---|---|---:|---:|---:|
+| Remotion `4.0.545` (`--concurrency=8`) | 8x headless Chromium + React + CSS blur + `libx264` | `52.62 s` | `34.2 fps` | `1.0x` |
+| `ffmpeg` (`h264_videotoolbox`) | CPU `boxblur`/`scale`/`overlay` + GPU encode | `21.66 s` | `83.1 fps` | `2.4x` |
+| `ffmpeg` (`libx264 veryfast`) | CPU `boxblur`/`scale`/`overlay` + CPU encode | `21.18 s` | `85.0 fps` | `2.5x` |
+| **`metalcut`** (1 stream) | Metal GPU + cached `MPSImageGaussianBlur` + zero-copy VideoToolbox | **`6.77 s`** | **`266.0 fps`** | **`7.8x`** |
+
+```mermaid
+xychart-beta
+    title "1080p 30fps Render Throughput (higher is better, Apple M5 Pro)"
+    x-axis ["Remotion 8x", "ffmpeg VT", "ffmpeg x264", "metalcut"]
+    y-axis "Frames per second (fps)" 0 --> 300
+    bar [34.2, 83.1, 85.0, 266.0]
+```
+
+Why `ffmpeg` with `h264_videotoolbox` still stalls around `83 fps`: its `boxblur` + `scale` + `overlay` filter graph runs on CPU every frame. `metalcut` blurs each image once on GPU (`MPSImageGaussianBlur`), composites the frame in one Metal shader, and passes the `IOSurface` buffer zero-copy to VideoToolbox (`0.76 s` total CPU user time, `156 MB` peak RAM).
+
+### 5-Minute Sustained Run (9,000 frames)
+
+Same Apple M5 Pro (`60` shots across `40` images, `1920x1080`, `30 fps`, `BT.709` H.264 High):
 
 | Mode | Wall time | Throughput | Peak RAM | Output |
 |---|---:|---:|---:|---:|
 | 1 stream (`make demo`) | `32.46 s` | `277.3 fps` | `241 MB` | `155.9 MB` (`4.36 Mbps`) |
 | 2 parallel chunks (`make bench`) | `32.52 s` | `276.8 fps` | `~480 MB` | `9,000` frames |
 
-One stream already saturates 100% of the single hardware video encode engine on an M-series Pro chip (`~280 fps`). On Max or Ultra chips with dual Media Engines, `--frames START-END` chunking scales across both encoders.
+One stream saturates 100% of the single hardware video encode engine on an M-series Pro chip (`~280 fps`). On Max or Ultra chips with dual Media Engines, `--frames START-END` chunking scales across both encoders.
 
 ## Requirements
 
 - macOS on Apple Silicon with Xcode Command Line Tools (`swiftc`).
-- Optional: `ffmpeg` only if running the 2-stream concat benchmark (`make bench`).
+- Optional: `ffmpeg` only if running `make bench` (2-stream concat) or `make compare`.
 
 ## Quickstart
 
 ```sh
-# Build, generate 40 procedural slides + a 5-minute JSON timeline, and render out/demo-5min.mp4
+# Build, generate 40 test PNGs + a 5-minute JSON timeline, and render out/demo-5min.mp4
 make demo
 
-# Run 1-stream vs 2-stream parallel benchmark
+# Run head-to-head 60s benchmark vs ffmpeg (h264_videotoolbox and libx264)
+make compare
+
+# Run 5-minute 1-stream vs 2-stream parallel benchmark
 make bench
 ```
 

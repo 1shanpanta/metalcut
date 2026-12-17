@@ -1,7 +1,7 @@
 SWIFT_FLAGS = -O -framework Metal -framework MetalPerformanceShaders -framework CoreVideo -framework CoreGraphics -framework ImageIO -framework AVFoundation -framework CoreMedia
 GEN_FLAGS = -O -framework CoreGraphics -framework CoreText -framework ImageIO -framework UniformTypeIdentifiers
 
-.PHONY: build assets demo bench clean
+.PHONY: build assets demo bench compare clean
 
 build:
 	@mkdir -p bin
@@ -19,6 +19,10 @@ demo: build assets
 bench: build assets
 	chmod +x scripts/bench.sh
 	./scripts/bench.sh
+
+compare: build assets
+	chmod +x scripts/compare-ffmpeg.sh
+	./scripts/compare-ffmpeg.sh
 
 clean:
 	rm -rf bin out demo-assets
